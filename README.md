@@ -64,3 +64,9 @@ explore-the-universe/
 Planet sizes, distances and orbital speeds in the 3D scene are intentionally adjusted to make the planets visible and the experience usable. They are not to scale. Fact text is an educational overview; known moon counts can change as discoveries are confirmed.
 
 This first release is a client-side experience. User accounts, saved discoveries and live astronomy data are not connected yet.
+
+
+## Planet interior view
+Select any planet in the 3D scene or destination list, then choose **Explore interior** in the scene controls. The view switches to a layered cutaway-style model with a short guide to the planet's major internal regions. Choose **Return to surface**, close the panel, or reset the camera to leave the interior view.
+
+The interior models are simplified educational illustrations, not exact scale or full geological simulations. Gas and ice giants are represented with conceptual layers because they do not have a solid surface like Earth.
