@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#050713" />
+    <meta name="description" content="Explore the Solar System and discover the wonders of our universe in an interactive 3D experience." />
+    <title>Explore the Universe</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Explore the Universe home">
+          <span class="brand-mark">✦</span>
+          <span>EXPLORE<span class="brand-light"> THE UNIVERSE</span></span>
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="solar">Solar System</button>
+          <button class="nav-link" data-view="missions">Missions</button>
+          <button class="nav-link" data-view="galaxies">Deep Space</button>
+          <button class="nav-link" data-view="discover">Discover</button>
+        </nav>
+        <div class="top-actions">
+          <span class="live-indicator"><i></i> 3D EXPLORER</span>
+          <button class="icon-button" id="help-button" aria-label="Show controls" title="Controls">?</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero-strip">
+          <div>
+            <p class="eyebrow" id="eyebrow">YOUR JOURNEY STARTS HERE</p>
+            <h1 id="page-title">Explore our <span>Solar System.</span></h1>
+            <p class="hero-copy" id="page-copy">Travel between planets, discover their secrets, and see our cosmic neighbourhood from a new perspective.</p>
+          </div>
+          <div class="hero-stat"><span class="stat-number">8</span><span class="stat-label">PLANETS TO EXPLORE</span></div>
+          <div class="hero-stat"><span class="stat-number">1</span><span class="stat-label">STAR AT THE CENTRE</span></div>
+        </section>
+
+        <section class="explorer-layout" id="solar-view">
+          <aside class="planet-sidebar panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">THE NEIGHBOURHOOD</p><h2>Destinations</h2></div>
+              <span class="count-pill">01 — 08</span>
+            </div>
+            <div class="planet-list" id="planet-list"></div>
+            <div class="sidebar-note"><span class="note-icon">✧</span><p><strong>Explorer tip</strong><br />Select a planet to travel there. Drag to rotate the view and scroll to zoom.</p></div>
+          </aside>
+
+          <section class="universe-stage panel" aria-label="Interactive 3D solar system">
+            <div class="stage-topline"><span class="stage-tag"><i></i> LIVE SIMULATION</span><span class="stage-coordinate" id="stage-coordinate">MILKY WAY / SOL SYSTEM</span></div>
+            <div id="scene-container"></div>
+            <div class="stage-caption"><span class="caption-line"></span><span id="stage-caption">THE SUN AND ITS PLANETS</span></div>
+            <div class="stage-controls">
+              <button class="control-button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button class="control-button" id="zoom-in" aria-label="Zoom in">+</button>
+              <span class="control-divider"></span>
+              <button class="control-button reset-control" id="reset-camera">↺ <span>Reset view</span></button>
+              <span class="control-divider"></span>
+              <button class="control-button" id="pause-button">Ⅱ <span id="pause-label">Pause orbits</span></button>
+            </div>
+            <div class="drag-hint">DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM</div>
+          </section>
+
+          <aside class="info-sidebar panel">
+            <div class="info-cover" id="info-cover"><div class="cover-orbit"></div><div class="cover-planet" id="cover-planet"></div><span class="cover-label" id="cover-label">THE SOLAR SYSTEM</span></div>
+            <div class="info-content">
+              <p class="eyebrow" id="info-kicker">OUR HOME STAR</p>
+              <h2 id="info-title">The Sun</h2>
+              <p class="info-description" id="info-description">The star at the centre of our Solar System. Its gravity holds the planets in orbit and its light makes life on Earth possible.</p>
+              <div class="fact-grid" id="fact-grid"></div>
+              <div class="info-divider"></div>
+              <h3 class="mini-heading">QUICK FACT</h3>
+              <p class="quick-fact" id="quick-fact">Light from the Sun takes about 8 minutes and 20 seconds to reach Earth.</p>
+              <button class="learn-button" id="learn-button">Explore this destination <span>↗</span></button>
+            </div>
+          </aside>
+        </section>
+
+        <section class="content-view panel hidden" id="missions-view">
+          <div class="section-intro"><p class="eyebrow">HUMANITY BEYOND EARTH</p><h2>Great journeys into space.</h2><p>Explore landmark missions that have expanded our understanding of the Solar System.</p></div>
+          <div class="feature-grid" id="mission-grid"></div>
+        </section>
+
+        <section class="content-view panel hidden" id="galaxies-view">
+          <div class="section-intro"><p class="eyebrow">BEYOND OUR SOLAR SYSTEM</p><h2>A universe of discovery.</h2><p>Our Solar System is one tiny part of a much larger cosmic story.</p></div>
+          <div class="space-grid" id="space-grid"></div>
+        </section>
+
+        <section class="content-view panel hidden" id="discover-view">
+          <div class="section-intro"><p class="eyebrow">TEST YOUR COSMIC KNOWLEDGE</p><h2>Discover something new.</h2><p>Read a space fact, then try the quick knowledge check.</p></div>
+          <div class="discover-layout">
+            <article class="daily-fact"><span class="fact-star">✦</span><p class="eyebrow">UNIVERSE FACT FILE</p><h3 id="daily-fact-title">A day on Venus is longer than its year.</h3><p id="daily-fact-copy">Venus rotates very slowly. One rotation takes about 243 Earth days, while one trip around the Sun takes about 225 Earth days.</p><span class="fact-source">SPACE SCIENCE · FACT 001</span></article>
+            <article class="quiz-card"><p class="eyebrow">QUICK KNOWLEDGE CHECK</p><h3 id="quiz-question">Which planet is known for its prominent ring system?</h3><div class="quiz-options" id="quiz-options"></div><p class="quiz-feedback" id="quiz-feedback" aria-live="polite"></p><button class="learn-button" id="next-question">Next question <span>→</span></button></article>
+          </div>
+        </section>
+      </main>
+      <footer class="footer"><span>✦ EXPLORE THE UNIVERSE</span><span>MADE FOR THE CURIOUS · KEEP LOOKING UP</span><span>© 2027</span></footer>
+    </div>
+    <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="help-card"><button class="modal-close" id="close-help" aria-label="Close">×</button><p class="eyebrow">HOW TO EXPLORE</p><h2 id="help-title">Your controls.</h2><div class="help-row"><span>Rotate view</span><strong>Click + drag</strong></div><div class="help-row"><span>Zoom in / out</span><strong>Scroll wheel or + / −</strong></div><div class="help-row"><span>Choose a planet</span><strong>Click a planet or its name</strong></div><div class="help-row"><span>Move around</span><strong>Use Reset view to return</strong></div><button class="learn-button" id="got-it">Got it <span>✓</span></button></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
