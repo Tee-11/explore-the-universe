@@ -232,13 +232,59 @@ function enterInterior() {
   focusOn(planetMesh, Math.max(planet.size * 4.2, 2.2));
 }
 
+
+let surfaceMode=false,surfaceScene=null,surfaceCamera=null,surfacePlanet=null,surfaceKeys=new Set(),surfaceYaw=0,surfacePitch=0,surfaceLast=0,surfaceDrag=null;
+const surfaceSpecs={
+ Mercury:[0x090c17,0x766d65,0xb2a394,"rock"],Venus:[0x8c6845,0x9a6542,0xd5a16b,"haze"],
+ Earth:[0x5c9bd5,0x52784b,0x8c9a68,"earth"],Mars:[0x8b4d36,0x914b32,0xd18a5d,"rock"],
+ Jupiter:[0x9b795d,0x9d785e,0xd7b28c,"cloud"],Saturn:[0x9e8968,0xb09a76,0xe0cba3,"cloud"],
+ Uranus:[0x5799a5,0x76b6bc,0xb6e1dc,"cloud"],Neptune:[0x244b9a,0x3159a4,0x7ba3e9,"cloud"]
+};
+function surfaceHeight(x,z,seed,kind){
+ let h=Math.sin(x*.035+seed)*Math.cos(z*.028-seed)*5+Math.sin(x*.11+z*.07+seed)*Math.cos(z*.09-seed)*1.7;
+ if(kind==="cloud")return h*.3+Math.sin(x*.018+seed)*1.4;
+ if(kind==="earth")h+=Math.max(0,Math.sin(x*.045)*Math.cos(z*.04))*5;
+ if(kind==="rock")for(let i=0;i<5;i++){let cx=Math.sin(seed*7+i*9)*38,cz=Math.cos(seed*4+i*6)*38,d=Math.hypot(x-cx,z-cz);h-=Math.exp(-Math.pow((d-7-i)/1.8,2))*2.4;}
+ return h;
+}
+function makeSurface(planet){
+ const spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1),s=new THREE.Scene();s.background=new THREE.Color(spec[0]);s.fog=new THREE.Fog(spec[0],45,185);
+ s.add(new THREE.HemisphereLight(0xe4edff,spec[1],1.5));const sun=new THREE.DirectionalLight(0xffe2c4,2);sun.position.set(-35,65,25);s.add(sun);
+ const g=new THREE.PlaneGeometry(220,220,150,150);g.rotateX(-Math.PI/2);const p=g.attributes.position,colors=[],base=new THREE.Color(spec[1]),accent=new THREE.Color(spec[2]);
+ for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),h=surfaceHeight(x,z,seed,kind);p.setY(i,h);let c=base.clone().lerp(accent,THREE.MathUtils.clamp(.5+h/24+Math.sin(x*.17)*.08,.12,.9));colors.push(c.r,c.g,c.b);}
+ g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();s.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));
+ let rs=seed*173;const rnd=()=>{rs=rs*16807%2147483647;return(rs-1)/2147483646;};
+ if(kind!=="cloud"){const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:spec[2],flatShading:true}),250),d=new THREE.Object3D();for(let i=0;i<250;i++){let x=(rnd()-.5)*185,z=(rnd()-.5)*185,q=.3+rnd()*2;d.position.set(x,surfaceHeight(x,z,seed,kind)+q*.3,z);d.rotation.set(rnd()*2,rnd()*6,rnd()*2);d.scale.set(q*1.2,q*.8,q);d.updateMatrix();rocks.setMatrixAt(i,d.matrix);}s.add(rocks);}
+ if(kind==="earth"){const leaf=new THREE.MeshStandardMaterial({color:0x315c3c}),wood=new THREE.MeshStandardMaterial({color:0x60432e});for(let i=0;i<32;i++){let x=(rnd()-.5)*155,z=(rnd()-.5)*155,y=surfaceHeight(x,z,seed,kind),t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,2.4,6),wood);t.position.set(x,y+1.2,z);s.add(t);let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.4,1),leaf);crown.position.set(x,y+3,z);s.add(crown);}}
+ if(kind==="cloud"){const mat=new THREE.MeshStandardMaterial({color:spec[2],transparent:true,opacity:.5});for(let i=0;i<55;i++){let x=(rnd()-.5)*190,z=(rnd()-.5)*190,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*4,10,8),mat);c.position.set(x,surfaceHeight(x,z,seed,kind)+3+rnd()*5,z);c.scale.set(2,.45,1);s.add(c);}}
+ return s;
+}
+function openSurface(){
+ if(selectedPlanet===null)return;if(interiorMode)exitInterior();const planet=planets[selectedPlanet],spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1);
+ surfaceMode=true;surfacePlanet=planet;surfaceScene=makeSurface(planet);surfaceCamera=new THREE.PerspectiveCamera(72,camera.aspect,.1,450);surfaceCamera.position.set(0,surfaceHeight(0,0,seed,kind)+2,0);surfaceYaw=0;surfacePitch=0;surfaceLast=performance.now();surfaceKeys.clear();controls.enabled=false;
+ $("#surface-title").textContent=planet.name+(kind==="cloud"?" · atmospheric flight":" · surface exploration");
+ $("#surface-note").textContent=kind==="cloud"?"This giant planet has no solid surface to walk on. Explore a simulated flight above its cloud layers.":"Explore a generated 3D landscape inspired by this planet. This is an educational simulation, not a real terrain scan.";
+ $("#surface-overlay").classList.remove("hidden");$("#surface-button").textContent="Return to orbit";$("#stage-caption").textContent=planet.name.toUpperCase()+" · EXPLORING";
+}
+function closeSurface(){
+ if(!surfaceMode)return;surfaceMode=false;surfaceKeys.clear();surfaceDrag=null;
+ if(surfaceScene)surfaceScene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){let a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.dispose());}});
+ surfaceScene=null;surfaceCamera=null;controls.enabled=true;$("#surface-overlay").classList.add("hidden");$("#surface-button").textContent="Explore world";$("#stage-caption").textContent="DESTINATION: "+surfacePlanet.name.toUpperCase();focusOn(planetObjects[selectedPlanet].mesh,Math.max(6,surfacePlanet.size*7));
+}
+function moveOnSurface(dt){
+ const spec=surfaceSpecs[surfacePlanet.name],kind=spec[3],seed=surfacePlanet.order.charCodeAt(1),speed=kind==="cloud"?13:8;
+ let f=new THREE.Vector3(-Math.sin(surfaceYaw),0,-Math.cos(surfaceYaw)),r=new THREE.Vector3(Math.cos(surfaceYaw),0,-Math.sin(surfaceYaw)),v=new THREE.Vector3();
+ if(surfaceKeys.has("KeyW")||surfaceKeys.has("ArrowUp"))v.add(f);if(surfaceKeys.has("KeyS")||surfaceKeys.has("ArrowDown"))v.sub(f);if(surfaceKeys.has("KeyD")||surfaceKeys.has("ArrowRight"))v.add(r);if(surfaceKeys.has("KeyA")||surfaceKeys.has("ArrowLeft"))v.sub(r);
+ if(v.lengthSq())surfaceCamera.position.add(v.normalize().multiplyScalar(speed*dt));surfaceCamera.position.x=THREE.MathUtils.clamp(surfaceCamera.position.x,-102,102);surfaceCamera.position.z=THREE.MathUtils.clamp(surfaceCamera.position.z,-102,102);surfaceCamera.position.y=surfaceHeight(surfaceCamera.position.x,surfaceCamera.position.z,seed,kind)+(kind==="cloud"?3.5:2);surfaceCamera.rotation.order="YXZ";surfaceCamera.rotation.y=surfaceYaw;surfaceCamera.rotation.x=surfacePitch;
+}
+
 function resizeRenderer() {
   const host = $("#scene-container");
   const width = host.clientWidth;
   const height = host.clientHeight;
   if (!width || !height) return;
   camera.aspect = width / height;
-  camera.updateProjectionMatrix();
+  camera.updateProjectionMatrix();if(surfaceCamera){surfaceCamera.aspect=width/height;surfaceCamera.updateProjectionMatrix();}
   renderer.setSize(width, height, false);
 }
 const resizeObserver = new ResizeObserver(resizeRenderer);
@@ -257,8 +303,7 @@ function animate() {
       if (interiorGroup && selectedPlanet === planetObjects.indexOf(item)) interiorGroup.position.copy(item.mesh.position);
     });
   }
-  controls.update();
-  renderer.render(scene, camera);
+  if(surfaceMode){let now=performance.now(),dt=Math.min((now-surfaceLast)/1000,.05);surfaceLast=now;moveOnSurface(dt);renderer.render(surfaceScene,surfaceCamera);}else{controls.update();renderer.render(scene,camera);}
 }
 animate();
 
@@ -286,6 +331,7 @@ function showSunInfo() {
   if (interiorMode) exitInterior();
   selectedPlanet = null;
   $("#interior-button").classList.add("hidden");
+  $("#surface-button").classList.add("hidden");
   $("#info-kicker").textContent = "OUR HOME STAR";
   $("#info-title").textContent = "The Sun";
   $("#info-description").textContent = "The star at the centre of our Solar System. Its gravity holds the planets in orbit and its light makes life on Earth possible.";
@@ -316,6 +362,7 @@ function selectPlanet(index) {
   $("#quick-fact").textContent = planet.fact;
   $("#learn-button").textContent = `Discover ${planet.name} ↗`;
   $("#interior-button").classList.remove("hidden");
+  $("#surface-button").classList.remove("hidden");
   $("#stage-caption").textContent = `DESTINATION: ${planet.name.toUpperCase()}`;
   focusOn(object, Math.max(6, planet.size * 7));
 }
@@ -399,6 +446,7 @@ renderer.domElement.addEventListener("pointerup", (event) => {
 $("#zoom-in").addEventListener("click", () => { camera.position.sub(controls.target).multiplyScalar(0.82).add(controls.target); });
 $("#zoom-out").addEventListener("click", () => { camera.position.sub(controls.target).multiplyScalar(1.22).add(controls.target); });
 $("#reset-camera").addEventListener("click", () => {
+  if(surfaceMode)closeSurface();
   if (interiorMode) exitInterior();
   camera.position.set(0, 27, 47);
   controls.target.set(0, 0, 0);
@@ -412,6 +460,10 @@ $("#pause-button").addEventListener("click", () => {
 });
 $("#interior-button").addEventListener("click", enterInterior);
 $("#interior-close").addEventListener("click", exitInterior);
+$("#surface-button").addEventListener("click",()=>surfaceMode?closeSurface():openSurface());
+$("#surface-return").addEventListener("click",closeSurface);
+window.addEventListener("keydown",e=>{if(surfaceMode){if(e.code==="Escape"){closeSurface();return;}surfaceKeys.add(e.code);}});window.addEventListener("keyup",e=>surfaceKeys.delete(e.code));
+renderer.domElement.addEventListener("pointerdown",e=>{if(surfaceMode)surfaceDrag={x:e.clientX,y:e.clientY};});renderer.domElement.addEventListener("pointermove",e=>{if(!surfaceMode||!surfaceDrag)return;surfaceYaw-=(e.clientX-surfaceDrag.x)*.004;surfacePitch=THREE.MathUtils.clamp(surfacePitch-(e.clientY-surfaceDrag.y)*.004,-1.35,1.35);surfaceDrag={x:e.clientX,y:e.clientY};});window.addEventListener("pointerup",()=>surfaceDrag=null);
 $("#learn-button").addEventListener("click", () => {
   if (selectedPlanet === null) {
     $("#stage-caption").textContent = "THE SUN · OUR HOME STAR";
