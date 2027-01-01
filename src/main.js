@@ -29,7 +29,7 @@ $("#scene-container").appendChild(renderer.domElement);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.045;
-controls.minDistance = 8;
+controls.minDistance = 1.2;
 controls.maxDistance = 100;
 controls.maxPolarAngle = Math.PI * 0.88;
 controls.target.set(0, 0, 0);
@@ -204,8 +204,9 @@ function enterInterior() {
       color: interiorColors[index],
       roughness: 0.82,
       metalness: index === 3 ? 0.18 : 0,
-      transparent: index === 0,
-      opacity: index === 0 ? 0.28 : 1,
+      transparent: true,
+      opacity: [0.14, 0.25, 0.58, 1][index],
+      depthWrite: false,
       side: THREE.DoubleSide
     });
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(planet.size * ratio, 48, 36), material);
@@ -228,7 +229,7 @@ function enterInterior() {
   $("#interior-panel").classList.remove("hidden");
   $("#interior-button").textContent = "Return to surface";
   $("#stage-caption").textContent = `${planet.name.toUpperCase()} · INTERIOR VIEW`;
-  focusOn(planetMesh, Math.max(planet.size * 5.2, 4.5));
+  focusOn(planetMesh, Math.max(planet.size * 4.2, 2.2));
 }
 
 function resizeRenderer() {
