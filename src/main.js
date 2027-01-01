@@ -315,9 +315,9 @@ function makeSurface(planet){
  s.add(new THREE.HemisphereLight(kind==="earth"?0xc9e3ff:0xe4edff,spec[1],kind==="earth"?1.15:.85));
  const sunDirection=new THREE.Vector3(-.72,.42,-.55).normalize();
  const sun=new THREE.DirectionalLight(0xffe4c4,kind==="earth"?2.7:2.1);sun.position.copy(sunDirection).multiplyScalar(180);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;s.add(sun);
- const sunDistance=180,angularRadius=Math.atan(.00465/solarDistancesAU[planet.name]),sunDisc=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.12,sunDistance*Math.tan(angularRadius)),32,24),new THREE.MeshBasicMaterial({color:0xffe6ad,toneMapped:false}));
+ const sunDistance=180,angularRadius=Math.atan(.00465/solarDistancesAU[planet.name]),sunDisc=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.025,sunDistance*Math.tan(angularRadius)),32,24),new THREE.MeshBasicMaterial({color:0xffe6ad,toneMapped:false,transparent:planet.name==="Venus",opacity:planet.name==="Venus"?.12:1}));
  sunDisc.position.copy(sunDirection).multiplyScalar(sunDistance);s.add(sunDisc);
- const sunHalo=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.2,sunDistance*Math.tan(angularRadius)*1.9),24,16),new THREE.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:.13,depthWrite:false,toneMapped:false}));sunHalo.position.copy(sunDisc.position);s.add(sunHalo);
+ const sunHalo=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.2,sunDistance*Math.tan(angularRadius)*1.9),24,16),new THREE.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:planet.name==="Venus"?.24:.13,depthWrite:false,toneMapped:false}));sunHalo.position.copy(sunDisc.position);s.add(sunHalo);
  const movingClouds=[];
  const groundGeo=new THREE.PlaneGeometry(420,420,300,300);groundGeo.rotateX(-Math.PI/2);
  const pos=groundGeo.attributes.position,colors=[],base=new THREE.Color(spec[1]),accent=new THREE.Color(spec[2]);
@@ -354,6 +354,19 @@ function makeSurface(planet){
  if(kind==="cloud"){
   const cloudMat=new THREE.MeshStandardMaterial({color:spec[2],transparent:true,opacity:.68,roughness:1});
   for(let i=0;i<100;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*5,14,10),cloudMat);c.position.set(x,surfaceHeight(x,z,seed,kind)+4+rnd()*8,z);c.scale.set(2.8,.45,1.4);c.userData.drift=(rnd()-.5)*.7;s.add(c);movingClouds.push(c);}
+ }
+ if(kind==="earth"||kind==="haze"){
+  const cloudColor=kind==="earth"?0xf0f5ff:0xe6bd83;
+  const cloudMat=new THREE.MeshStandardMaterial({color:cloudColor,transparent:true,opacity:kind==="earth"?.48:.2,roughness:1,depthWrite:false});
+  const cloudCount=kind==="earth"?58:95;
+  for(let i=0;i<cloudCount;i++){
+   const x=(rnd()-.5)*390,z=(rnd()-.5)*390;
+   const cloud=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),cloudMat);
+   cloud.position.set(x,kind==="earth"?27+rnd()*8:38+rnd()*9,z);
+   cloud.scale.set(5+rnd()*13,.45+rnd()*.65,3+rnd()*7);
+   cloud.userData.drift=(rnd()-.5)*(kind==="earth"?2.1:.45);
+   cloud.rotation.y=rnd()*Math.PI;s.add(cloud);movingClouds.push(cloud);
+  }
  }
  s.userData.movingClouds=movingClouds;
  return s;
