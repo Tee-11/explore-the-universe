@@ -20,6 +20,8 @@ scene.fog = new THREE.FogExp2(0x050713, 0.0018);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
 camera.position.set(0, 27, 47);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
