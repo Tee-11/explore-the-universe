@@ -70,3 +70,7 @@ This first release is a client-side experience. User accounts, saved discoveries
 Select any planet in the 3D scene or destination list, then choose **Explore interior** in the scene controls. The view switches to a layered cutaway-style model with a short guide to the planet's major internal regions. Choose **Return to surface**, close the panel, or reset the camera to leave the interior view.
 
 The interior models are simplified educational illustrations, not exact scale or full geological simulations. Gas and ice giants are represented with conceptual layers because they do not have a solid surface like Earth.
+
+
+## First-person planetary exploration
+Select a planet and choose **Explore world**. Use WASD or arrow keys to move and drag to look around. Mercury, Venus, Earth and Mars have walkable procedural landscapes. Jupiter, Saturn, Uranus and Neptune have atmospheric flight environments because they have no solid surface. These are educational procedural approximations, not high-resolution scientific terrain scans.
