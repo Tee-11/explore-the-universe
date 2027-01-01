@@ -344,6 +344,7 @@ function showSunInfo() {
 }
 
 function selectPlanet(index) {
+  if (surfaceMode) closeSurface();
   if (interiorMode) exitInterior();
   const planet = planets[index];
   const object = planetObjects[index].mesh;
@@ -430,6 +431,7 @@ const pointer = new THREE.Vector2();
 let pointerDown = null;
 renderer.domElement.addEventListener("pointerdown", (event) => { pointerDown = { x: event.clientX, y: event.clientY }; });
 renderer.domElement.addEventListener("pointerup", (event) => {
+  if (surfaceMode) { pointerDown = null; return; }
   if (!pointerDown || Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y) > 5) return;
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
