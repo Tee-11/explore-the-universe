@@ -6,6 +6,8 @@ import "./style.css";
 const $ = (selector) => document.querySelector(selector);
 const planetList = $("#planet-list");
 let selectedPlanet = null;
+let interiorMode = false;
+let interiorGroup = null;
 let currentView = "solar";
 let paused = false;
 let quizIndex = 0;
@@ -105,6 +107,18 @@ scene.add(sunGlow);
 
 const planetObjects = [];
 const pickables = [sun];
+
+const interiorProfiles = {
+  Mercury: ["Silicate crust", "Rocky mantle", "Liquid outer core", "Solid iron-rich inner core"],
+  Venus: ["Basaltic crust", "Hot rocky mantle", "Metal-rich liquid outer core", "Possible solid inner core"],
+  Earth: ["Crust", "Solid silicate mantle", "Liquid iron-nickel outer core", "Solid iron-nickel inner core"],
+  Mars: ["Basaltic crust", "Silicate mantle", "Liquid outer core", "Small solid inner core"],
+  Jupiter: ["Cloud layers", "Molecular hydrogen", "Metallic hydrogen", "Dense rocky/icy core"],
+  Saturn: ["Cloud layers", "Molecular hydrogen and helium", "Metallic hydrogen", "Diffuse heavy-element core"],
+  Uranus: ["Hydrogen-helium atmosphere", "Icy fluid mantle", "Water-ammonia-methane mixture", "Rocky core"],
+  Neptune: ["Hydrogen-helium atmosphere", "Icy fluid mantle", "Water-ammonia-methane mixture", "Rocky core"]
+};
+const interiorColors = [0xb9a18b, 0xc87945, 0xe6a33d, 0xf4d98b];
 const planetPalette = [
   ["#91877f", "#c8bcb0"], ["#bd8250", "#f4d0a0"], ["#2364b0", "#8ed5ed"],
   ["#a64c35", "#e59b72"], ["#ad795b", "#e6c4a0"], ["#b59b6d", "#f0dba8"],
@@ -146,6 +160,77 @@ planets.forEach((planet, index) => {
   pickables.push(mesh);
 });
 
+function exitInterior() {
+  if (!interiorMode) return;
+  interiorMode = false;
+  if (interiorGroup) {
+    scene.remove(interiorGroup);
+    interiorGroup.traverse((object) => {
+      if (object.geometry) object.geometry.dispose();
+      if (object.material) {
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.forEach((material) => material.dispose());
+      }
+    });
+    interiorGroup = null;
+  }
+  if (selectedPlanet !== null) planetObjects[selectedPlanet].mesh.visible = true;
+  $("#interior-panel").classList.add("hidden");
+  $("#interior-button").textContent = "Explore interior";
+  $("#stage-caption").textContent = selectedPlanet === null ? "THE SUN AND ITS PLANETS" : `DESTINATION: ${planets[selectedPlanet].name.toUpperCase()}`;
+}
+
+function enterInterior() {
+  if (selectedPlanet === null) {
+    $("#stage-caption").textContent = "SELECT A PLANET TO EXPLORE ITS INTERIOR";
+    return;
+  }
+  if (interiorMode) {
+    exitInterior();
+    return;
+  }
+  const planet = planets[selectedPlanet];
+  const planetMesh = planetObjects[selectedPlanet].mesh;
+  const layers = interiorProfiles[planet.name];
+  if (!layers) return;
+
+  interiorMode = true;
+  planetMesh.visible = false;
+  interiorGroup = new THREE.Group();
+  interiorGroup.position.copy(planetMesh.position);
+  const radii = [1, 0.78, 0.53, 0.29];
+  radii.forEach((ratio, index) => {
+    const material = new THREE.MeshStandardMaterial({
+      color: interiorColors[index],
+      roughness: 0.82,
+      metalness: index === 3 ? 0.18 : 0,
+      transparent: index === 0,
+      opacity: index === 0 ? 0.28 : 1,
+      side: THREE.DoubleSide
+    });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(planet.size * ratio, 48, 36), material);
+    interiorGroup.add(sphere);
+  });
+  const wire = new THREE.Mesh(
+    new THREE.SphereGeometry(planet.size * 1.015, 48, 36),
+    new THREE.MeshBasicMaterial({ color: 0xded8ff, wireframe: true, transparent: true, opacity: 0.22 })
+  );
+  interiorGroup.add(wire);
+  scene.add(interiorGroup);
+
+  $("#interior-title").textContent = `${planet.name} · inside the planet`;
+  $("#interior-copy").textContent = planet.type === "Gas giant" || planet.type === "Ice giant"
+    ? "A simplified educational cutaway. Giant planets do not have a solid surface like Earth; their materials change gradually with depth."
+    : "A simplified educational cutaway showing the main layers scientists infer from measurements and seismic evidence.";
+  $("#interior-layers").innerHTML = layers.map((layer, index) =>
+    `<div class="interior-layer"><i style="--layer-color:#${interiorColors[index].toString(16).padStart(6, "0")}"></i><span>${index + 1}. ${layer}</span></div>`
+  ).join("");
+  $("#interior-panel").classList.remove("hidden");
+  $("#interior-button").textContent = "Return to surface";
+  $("#stage-caption").textContent = `${planet.name.toUpperCase()} · INTERIOR VIEW`;
+  focusOn(planetMesh, Math.max(planet.size * 5.2, 4.5));
+}
+
 function resizeRenderer() {
   const host = $("#scene-container");
   const width = host.clientWidth;
@@ -168,6 +253,7 @@ function animate() {
       item.mesh.position.x = Math.cos(item.angle) * item.data.distance;
       item.mesh.position.z = Math.sin(item.angle) * item.data.distance;
       item.mesh.rotation.y += item.data.rotation;
+      if (interiorGroup && selectedPlanet === planetObjects.indexOf(item)) interiorGroup.position.copy(item.mesh.position);
     });
   }
   controls.update();
@@ -196,7 +282,9 @@ function renderPlanetList() {
 }
 
 function showSunInfo() {
+  if (interiorMode) exitInterior();
   selectedPlanet = null;
+  $("#interior-button").classList.add("hidden");
   $("#info-kicker").textContent = "OUR HOME STAR";
   $("#info-title").textContent = "The Sun";
   $("#info-description").textContent = "The star at the centre of our Solar System. Its gravity holds the planets in orbit and its light makes life on Earth possible.";
@@ -209,6 +297,7 @@ function showSunInfo() {
 }
 
 function selectPlanet(index) {
+  if (interiorMode) exitInterior();
   const planet = planets[index];
   const object = planetObjects[index].mesh;
   selectedPlanet = index;
@@ -225,6 +314,7 @@ function selectPlanet(index) {
   ].map(([label, value]) => `<div class="fact-cell"><span>${label}</span><strong>${value}</strong></div>`).join("");
   $("#quick-fact").textContent = planet.fact;
   $("#learn-button").textContent = `Discover ${planet.name} ↗`;
+  $("#interior-button").classList.remove("hidden");
   $("#stage-caption").textContent = `DESTINATION: ${planet.name.toUpperCase()}`;
   focusOn(object, Math.max(6, planet.size * 7));
 }
@@ -308,6 +398,7 @@ renderer.domElement.addEventListener("pointerup", (event) => {
 $("#zoom-in").addEventListener("click", () => { camera.position.sub(controls.target).multiplyScalar(0.82).add(controls.target); });
 $("#zoom-out").addEventListener("click", () => { camera.position.sub(controls.target).multiplyScalar(1.22).add(controls.target); });
 $("#reset-camera").addEventListener("click", () => {
+  if (interiorMode) exitInterior();
   camera.position.set(0, 27, 47);
   controls.target.set(0, 0, 0);
   controls.update();
@@ -318,6 +409,8 @@ $("#pause-button").addEventListener("click", () => {
   $("#pause-label").textContent = paused ? "Resume orbits" : "Pause orbits";
   $("#pause-button").firstChild.textContent = paused ? "▶ " : "Ⅱ ";
 });
+$("#interior-button").addEventListener("click", enterInterior);
+$("#interior-close").addEventListener("click", exitInterior);
 $("#learn-button").addEventListener("click", () => {
   if (selectedPlanet === null) {
     $("#stage-caption").textContent = "THE SUN · OUR HOME STAR";
