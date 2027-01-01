@@ -242,6 +242,19 @@ const surfaceSpecs={
  Jupiter:[0x9b795d,0x9d785e,0xd7b28c,"cloud"],Saturn:[0x9e8968,0xb09a76,0xe0cba3,"cloud"],
  Uranus:[0x5799a5,0x76b6bc,0xb6e1dc,"cloud"],Neptune:[0x244b9a,0x3159a4,0x7ba3e9,"cloud"]
 };
+
+const planetaryEnvironment={
+ Mercury:{temp:"−180 to 430°C",pressure:"Trace exosphere",wind:"No meaningful wind",weather:"Airless; intense solar heating and cold shadow",atmosphere:"Oxygen, sodium, hydrogen, helium, potassium",sky:"Black sky; no blue atmospheric scattering",sun:"The Sun appears about 2.6× wider than from Earth.",pressureValue:"~0 Pa",windValue:"Near-vacuum"},
+ Venus:{temp:"~465°C",pressure:"~92 bar",wind:"Fast upper-atmosphere winds",weather:"Sulfuric-acid cloud decks; extreme greenhouse heat",atmosphere:"~96.5% carbon dioxide, ~3.5% nitrogen",sky:"Dense golden haze; sunlight heavily diffused",sun:"The Sun is hidden behind thick clouds; daylight is dim and diffuse.",pressureValue:"~9,200 kPa",windValue:"Strong upper-cloud winds"},
+ Earth:{temp:"Varies by location",pressure:"~1.01 bar",wind:"Local winds vary",weather:"Clouds, rain, storms and clear skies (illustrative)",atmosphere:"~78% nitrogen, ~21% oxygen, variable water vapour",sky:"Blue daytime sky; scattering changes at sunrise and sunset",sun:"The Sun appears about 0.53° wide from Earth's surface.",pressureValue:"~101 kPa",windValue:"Illustrative local wind"},
+ Mars:{temp:"~−65°C average",pressure:"~0.006 bar",wind:"Dust-lifting winds; thin air",weather:"Dust devils, regional and sometimes global dust storms",atmosphere:"~95% carbon dioxide, ~2.7% nitrogen, ~1.6% argon",sky:"Often butterscotch; sunsets can look bluish near the Sun",sun:"The Sun looks about half as wide as it does from Earth.",pressureValue:"~0.6 kPa",windValue:"Thin-air gusts"},
+ Jupiter:{temp:"~−110°C at cloud tops",pressure:"Increases rapidly with depth",wind:"Jet streams can exceed 500 km/h",weather:"Huge rotating storms, turbulent belts and lightning",atmosphere:"Mostly hydrogen and helium; traces of methane, ammonia and water",sky:"Layered clouds; no solid ground or ordinary surface weather",sun:"The Sun appears small and much dimmer than from Earth.",pressureValue:"Varies with depth",windValue:"Powerful jet streams"},
+ Saturn:{temp:"~−140°C at cloud tops",pressure:"Increases rapidly with depth",wind:"Fast equatorial jet streams",weather:"Bands, long-lived storms and a polar hexagon",atmosphere:"Mostly hydrogen and helium; trace methane and ammonia",sky:"Pale golden cloud layers; no solid surface",sun:"The Sun appears tiny and faint from Saturn.",pressureValue:"Varies with depth",windValue:"Very fast upper-atmosphere winds"},
+ Uranus:{temp:"~−195°C at cloud tops",pressure:"Increases with depth",wind:"Strong winds in a cold atmosphere",weather:"Methane clouds and seasonal atmospheric changes",atmosphere:"Hydrogen, helium and methane",sky:"Blue-green haze; no solid surface to stand on",sun:"The Sun appears very small and faint.",pressureValue:"Varies with depth",windValue:"Strong atmospheric winds"},
+ Neptune:{temp:"~−200°C at cloud tops",pressure:"Increases with depth",wind:"Can approach 2,000 km/h",weather:"Dark storms, bright methane clouds and extreme winds",atmosphere:"Hydrogen, helium and methane",sky:"Deep blue atmospheric cloud layers; no solid surface",sun:"The Sun is a bright point compared with its appearance from Earth.",pressureValue:"Varies with depth",windValue:"Extremely fast winds"}
+};
+const solarDistancesAU={Mercury:.387,Venus:.723,Earth:1,Mars:1.524,Jupiter:5.203,Saturn:9.537,Uranus:19.19,Neptune:30.07};
+
 function surfaceNoise(x,z,seed){
  const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
  const fade=t=>t*t*(3-2*t),hash=(a,b)=>{let n=Math.sin(a*127.1+b*311.7+seed*74.7)*43758.5453;return n-Math.floor(n);};
@@ -297,9 +310,15 @@ function makeSurfaceTexture(planet,seed){
 function makeSurface(planet){
  const spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1);
  const s=new THREE.Scene();s.background=new THREE.Color(spec[0]);
- s.fog=new THREE.FogExp2(spec[0],kind==="earth"?.0018:kind==="cloud"?.003:.0028);
+ const atmosphereColors={Mercury:0x02040a,Venus:0x9b7147,Earth:0x6faee8,Mars:0xb66b48,Jupiter:0x9b795d,Saturn:0xa99670,Uranus:0x70b6c2,Neptune:0x3159a4};
+ s.fog=new THREE.FogExp2(atmosphereColors[planet.name],kind==="earth"?.0018:kind==="cloud"?.003:kind==="haze"?.006:.0028);
  s.add(new THREE.HemisphereLight(kind==="earth"?0xc9e3ff:0xe4edff,spec[1],kind==="earth"?1.15:.85));
- const sun=new THREE.DirectionalLight(0xffe4c4,kind==="earth"?2.7:2.1);sun.position.set(-65,90,42);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;s.add(sun);
+ const sunDirection=new THREE.Vector3(-.72,.42,-.55).normalize();
+ const sun=new THREE.DirectionalLight(0xffe4c4,kind==="earth"?2.7:2.1);sun.position.copy(sunDirection).multiplyScalar(180);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;s.add(sun);
+ const sunDistance=180,angularRadius=Math.atan(.00465/solarDistancesAU[planet.name]),sunDisc=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.12,sunDistance*Math.tan(angularRadius)),32,24),new THREE.MeshBasicMaterial({color:0xffe6ad,toneMapped:false}));
+ sunDisc.position.copy(sunDirection).multiplyScalar(sunDistance);s.add(sunDisc);
+ const sunHalo=new THREE.Mesh(new THREE.SphereGeometry(Math.max(.2,sunDistance*Math.tan(angularRadius)*1.9),24,16),new THREE.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:.13,depthWrite:false,toneMapped:false}));sunHalo.position.copy(sunDisc.position);s.add(sunHalo);
+ const movingClouds=[];
  const groundGeo=new THREE.PlaneGeometry(420,420,300,300);groundGeo.rotateX(-Math.PI/2);
  const pos=groundGeo.attributes.position,colors=[],base=new THREE.Color(spec[1]),accent=new THREE.Color(spec[2]);
  for(let i=0;i<pos.count;i++){
@@ -334,15 +353,24 @@ function makeSurface(planet){
  }
  if(kind==="cloud"){
   const cloudMat=new THREE.MeshStandardMaterial({color:spec[2],transparent:true,opacity:.68,roughness:1});
-  for(let i=0;i<100;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*5,14,10),cloudMat);c.position.set(x,surfaceHeight(x,z,seed,kind)+4+rnd()*8,z);c.scale.set(2.8,.45,1.4);s.add(c);}
+  for(let i=0;i<100;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*5,14,10),cloudMat);c.position.set(x,surfaceHeight(x,z,seed,kind)+4+rnd()*8,z);c.scale.set(2.8,.45,1.4);c.userData.drift=(rnd()-.5)*.7;s.add(c);movingClouds.push(c);}
  }
+ s.userData.movingClouds=movingClouds;
  return s;
+}
+function updateEnvironmentPanel(planet){
+ const p=planetaryEnvironment[planet.name];
+ $("#environment-name").textContent=planet.name+" · conditions";
+ $("#env-temp").textContent=p.temp;$("#env-pressure").textContent=p.pressure;
+ $("#env-wind").textContent=p.wind;$("#env-weather").textContent=p.weather;
+ $("#env-atmosphere").textContent=p.atmosphere;
+ $("#env-sky").textContent=p.sky;$("#env-sun").textContent=p.sun;
 }
 function openSurface(){
  if(selectedPlanet===null)return;if(interiorMode)exitInterior();const planet=planets[selectedPlanet],spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1);
  surfaceMode=true;surfacePlanet=planet;surfaceScene=makeSurface(planet);surfaceCamera=new THREE.PerspectiveCamera(72,camera.aspect,.1,450);surfaceCamera.position.set(0,surfaceHeight(0,0,seed,kind)+2,0);surfaceYaw=0;surfacePitch=0;surfaceLast=performance.now();surfaceKeys.clear();controls.enabled=false;
  $("#surface-title").textContent=planet.name+(kind==="cloud"?" · atmospheric flight":" · surface exploration");
- $("#surface-note").textContent=kind==="cloud"?"This giant planet has no solid surface to walk on. Explore a simulated flight above its cloud layers.":"Explore a generated 3D landscape inspired by this planet. This is an educational simulation, not a real terrain scan.";
+ $("#surface-note").textContent=kind==="cloud"?"This giant planet has no solid surface to walk on. Explore a simulated flight above its cloud layers.":planet.name==="Mercury"?"Mercury has almost no atmosphere; its sky stays black even in daylight.":planet.name==="Venus"?"Venus is an extreme, high-pressure world beneath thick acid clouds.":"Explore a generated 3D landscape inspired by this planet. This is an educational simulation, not a real terrain scan.";updateEnvironmentPanel(planet);
  $("#surface-overlay").classList.remove("hidden");$("#surface-button").textContent="Return to orbit";$("#stage-caption").textContent=planet.name.toUpperCase()+" · EXPLORING";
 }
 function closeSurface(){
@@ -382,7 +410,7 @@ function animate() {
       if (interiorGroup && selectedPlanet === planetObjects.indexOf(item)) interiorGroup.position.copy(item.mesh.position);
     });
   }
-  if(surfaceMode){let now=performance.now(),dt=Math.min((now-surfaceLast)/1000,.05);surfaceLast=now;moveOnSurface(dt);renderer.render(surfaceScene,surfaceCamera);}else{controls.update();renderer.render(scene,camera);}
+  if(surfaceMode){let now=performance.now(),dt=Math.min((now-surfaceLast)/1000,.05);surfaceLast=now;moveOnSurface(dt);if(surfaceScene?.userData.movingClouds)surfaceScene.userData.movingClouds.forEach(cloud=>{cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>215)cloud.position.x=-215;if(cloud.position.x< -215)cloud.position.x=215;});renderer.render(surfaceScene,surfaceCamera);}else{controls.update();renderer.render(scene,camera);}
 }
 animate();
 
