@@ -54,11 +54,17 @@
             <div class="stage-topline"><span class="stage-tag"><i></i> LIVE SIMULATION</span><span class="stage-coordinate" id="stage-coordinate">MILKY WAY / SOL SYSTEM</span></div>
             <div id="scene-container"></div>
             <div class="stage-caption"><span class="caption-line"></span><span id="stage-caption">THE SUN AND ITS PLANETS</span></div>
+            <div class="interior-panel hidden" id="interior-panel">
+              <div class="interior-panel-heading"><div><p class="eyebrow">PLANETARY CUTAWAY</p><h3 id="interior-title">Inside the planet</h3></div><button class="interior-close" id="interior-close" aria-label="Close interior view">×</button></div>
+              <p class="interior-copy" id="interior-copy"></p>
+              <div class="interior-layers" id="interior-layers"></div>
+            </div>
             <div class="stage-controls">
               <button class="control-button" id="zoom-out" aria-label="Zoom out">−</button>
               <button class="control-button" id="zoom-in" aria-label="Zoom in">+</button>
               <span class="control-divider"></span>
               <button class="control-button reset-control" id="reset-camera">↺ <span>Reset view</span></button>
+              <button class="control-button interior-button hidden" id="interior-button">Explore interior</button>
               <span class="control-divider"></span>
               <button class="control-button" id="pause-button">Ⅱ <span id="pause-label">Pause orbits</span></button>
             </div>
@@ -101,7 +107,7 @@
       <footer class="footer"><span>✦ EXPLORE THE UNIVERSE</span><span>MADE FOR THE CURIOUS · KEEP LOOKING UP</span><span>© 2027</span></footer>
     </div>
     <div class="modal-backdrop hidden" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
-      <div class="help-card"><button class="modal-close" id="close-help" aria-label="Close">×</button><p class="eyebrow">HOW TO EXPLORE</p><h2 id="help-title">Your controls.</h2><div class="help-row"><span>Rotate view</span><strong>Click + drag</strong></div><div class="help-row"><span>Zoom in / out</span><strong>Scroll wheel or + / −</strong></div><div class="help-row"><span>Choose a planet</span><strong>Click a planet or its name</strong></div><div class="help-row"><span>Move around</span><strong>Use Reset view to return</strong></div><button class="learn-button" id="got-it">Got it <span>✓</span></button></div>
+      <div class="help-card"><button class="modal-close" id="close-help" aria-label="Close">×</button><p class="eyebrow">HOW TO EXPLORE</p><h2 id="help-title">Your controls.</h2><div class="help-row"><span>Rotate view</span><strong>Click + drag</strong></div><div class="help-row"><span>Zoom in / out</span><strong>Scroll wheel or + / −</strong></div><div class="help-row"><span>Choose a planet</span><strong>Click a planet or its name</strong></div><div class="help-row"><span>Explore a planet's inside</span><strong>Select a planet, then Explore interior</strong></div><div class="help-row"><span>Move around</span><strong>Use Reset view to return</strong></div><button class="learn-button" id="got-it">Got it <span>✓</span></button></div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
