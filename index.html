@@ -64,11 +64,11 @@
               <button class="control-button" id="zoom-in" aria-label="Zoom in">+</button>
               <span class="control-divider"></span>
               <button class="control-button reset-control" id="reset-camera">↺ <span>Reset view</span></button>
-              <button class="control-button interior-button hidden" id="interior-button">Explore interior</button>
+              <button class="control-button interior-button hidden" id="interior-button">Explore interior</button><button class="control-button surface-button hidden" id="surface-button">Explore world</button>
               <span class="control-divider"></span>
               <button class="control-button" id="pause-button">Ⅱ <span id="pause-label">Pause orbits</span></button>
             </div>
-            <div class="drag-hint">DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM</div>
+            <div class="drag-hint">DRAG TO ORBIT <span>·</span> SCROLL TO ZOOM</div><div class="surface-overlay hidden" id="surface-overlay"><div class="surface-hud"><div><p class="eyebrow">FIRST-PERSON EXPLORATION</p><h3 id="surface-title">Planet surface</h3><p id="surface-note"></p></div><button class="surface-return" id="surface-return">Back to orbit ×</button></div><div class="surface-controls-hint">WASD / ARROW KEYS TO MOVE · DRAG TO LOOK · ESC TO EXIT</div></div>
           </section>
 
           <aside class="info-sidebar panel">
