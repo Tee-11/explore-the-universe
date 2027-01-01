@@ -240,23 +240,100 @@ const surfaceSpecs={
  Jupiter:[0x9b795d,0x9d785e,0xd7b28c,"cloud"],Saturn:[0x9e8968,0xb09a76,0xe0cba3,"cloud"],
  Uranus:[0x5799a5,0x76b6bc,0xb6e1dc,"cloud"],Neptune:[0x244b9a,0x3159a4,0x7ba3e9,"cloud"]
 };
+function surfaceNoise(x,z,seed){
+ const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+ const fade=t=>t*t*(3-2*t),hash=(a,b)=>{let n=Math.sin(a*127.1+b*311.7+seed*74.7)*43758.5453;return n-Math.floor(n);};
+ const a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);
+ return THREE.MathUtils.lerp(THREE.MathUtils.lerp(a,b,fade(fx)),THREE.MathUtils.lerp(c,d,fade(fx)),fade(fz))*2-1;
+}
+function surfaceFbm(x,z,seed){
+ let total=0,amp=.56,freq=1,norm=0;
+ for(let i=0;i<6;i++){total+=surfaceNoise(x*freq,z*freq,seed+i*13)*amp;norm+=amp;amp*=.5;freq*=2.03;}
+ return total/norm;
+}
 function surfaceHeight(x,z,seed,kind){
- let h=Math.sin(x*.035+seed)*Math.cos(z*.028-seed)*5+Math.sin(x*.11+z*.07+seed)*Math.cos(z*.09-seed)*1.7;
- if(kind==="cloud")return h*.3+Math.sin(x*.018+seed)*1.4;
- if(kind==="earth")h+=Math.max(0,Math.sin(x*.045)*Math.cos(z*.04))*5;
- if(kind==="rock")for(let i=0;i<5;i++){let cx=Math.sin(seed*7+i*9)*38,cz=Math.cos(seed*4+i*6)*38,d=Math.hypot(x-cx,z-cz);h-=Math.exp(-Math.pow((d-7-i)/1.8,2))*2.4;}
+ const broad=surfaceFbm(x*.018,z*.018,seed),detail=surfaceFbm(x*.075,z*.075,seed+4),fine=surfaceFbm(x*.24,z*.24,seed+9);
+ let h=broad*9+detail*2.7+fine*.55;
+ if(kind==="cloud")return h*.22+Math.sin(x*.025+seed)*1.4+surfaceFbm(x*.035,z*.035,seed+21)*2;
+ if(kind==="earth"){
+  const ridge=Math.pow(Math.max(0,surfaceFbm(x*.012,z*.012,seed+30)),1.7);
+  h+=ridge*17;
+  h+=Math.max(0,surfaceFbm(x*.025+18,z*.025-9,seed+60)-.12)*5;
+ }
+ if(kind==="rock"||kind==="venus"){
+  for(let i=0;i<9;i++){
+   const cx=Math.sin(seed*7+i*9)*48,cz=Math.cos(seed*4+i*6)*48,d=Math.hypot(x-cx,z-cz),radius=4+(i%4)*2;
+   const bowl=Math.max(0,1-Math.pow(d/radius,2));
+   h-=bowl*bowl*(kind==="venus"?2.8:4.2);
+   h+=Math.exp(-Math.pow((d-radius*.94)/1.25,2))*(kind==="venus"?1.4:2.1);
+  }
+ }
+ if(kind==="mars")h+=Math.max(0,surfaceFbm(x*.012,z*.012,seed+31))**2*7;
  return h;
 }
+function makeSurfaceTexture(planet,seed){
+ const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=512;
+ const ctx=canvas.getContext("2d"),img=ctx.createImageData(canvas.width,canvas.height);
+ const palette={
+  Mercury:[[43,42,42],[105,96,87],[158,145,130]],Venus:[[89,57,34],[159,105,58],[207,157,94]],
+  Earth:[[39,58,35],[83,91,54],[139,132,89]],Mars:[[82,38,25],[157,75,43],[204,132,82]],
+  Jupiter:[[100,68,47],[174,129,93],[219,181,139]],Saturn:[[105,89,64],[177,151,111],[222,197,151]],
+  Uranus:[[42,111,124],[94,165,171],[171,218,216]],Neptune:[[20,43,111],[43,88,177],[115,157,220]]
+ }[planet.name];
+ for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){
+  const u=x/canvas.width,v=y/canvas.height,n=surfaceFbm(u*22,v*15,seed),d=surfaceFbm(u*115,v*70,seed+17),grain=surfaceNoise(x*.8,y*.8,seed+33);
+  let t=THREE.MathUtils.clamp(.5+n*.38+d*.12,0,1),band=planet.name==="Jupiter"||planet.name==="Saturn"||planet.name==="Uranus"||planet.name==="Neptune";
+  if(band)t=THREE.MathUtils.clamp(.5+Math.sin(v*95+n*7)*.25+n*.18+d*.08,0,1);
+  const a=palette[0],b=palette[1],c=palette[2],mix=(p,q,k)=>p+(q-p)*k;
+  const k=t<.5?t*2:(t-.5)*2,lo=t<.5?a:b,hi=t<.5?b:c,idx=(y*canvas.width+x)*4;
+  for(let ch=0;ch<3;ch++)img.data[idx+ch]=THREE.MathUtils.clamp(mix(lo[ch],hi[ch],k)+grain*9,0,255);
+  img.data[idx+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=THREE.RepeatWrapping;tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=8;return tex;
+}
 function makeSurface(planet){
- const spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1),s=new THREE.Scene();s.background=new THREE.Color(spec[0]);s.fog=new THREE.Fog(spec[0],45,185);
- s.add(new THREE.HemisphereLight(0xe4edff,spec[1],1.5));const sun=new THREE.DirectionalLight(0xffe2c4,2);sun.position.set(-35,65,25);s.add(sun);
- const g=new THREE.PlaneGeometry(220,220,150,150);g.rotateX(-Math.PI/2);const p=g.attributes.position,colors=[],base=new THREE.Color(spec[1]),accent=new THREE.Color(spec[2]);
- for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),h=surfaceHeight(x,z,seed,kind);p.setY(i,h);let c=base.clone().lerp(accent,THREE.MathUtils.clamp(.5+h/24+Math.sin(x*.17)*.08,.12,.9));colors.push(c.r,c.g,c.b);}
- g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();s.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1})));
- let rs=seed*173;const rnd=()=>{rs=rs*16807%2147483647;return(rs-1)/2147483646;};
- if(kind!=="cloud"){const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:spec[2],flatShading:true}),250),d=new THREE.Object3D();for(let i=0;i<250;i++){let x=(rnd()-.5)*185,z=(rnd()-.5)*185,q=.3+rnd()*2;d.position.set(x,surfaceHeight(x,z,seed,kind)+q*.3,z);d.rotation.set(rnd()*2,rnd()*6,rnd()*2);d.scale.set(q*1.2,q*.8,q);d.updateMatrix();rocks.setMatrixAt(i,d.matrix);}s.add(rocks);}
- if(kind==="earth"){const leaf=new THREE.MeshStandardMaterial({color:0x315c3c}),wood=new THREE.MeshStandardMaterial({color:0x60432e});for(let i=0;i<32;i++){let x=(rnd()-.5)*155,z=(rnd()-.5)*155,y=surfaceHeight(x,z,seed,kind),t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,2.4,6),wood);t.position.set(x,y+1.2,z);s.add(t);let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.4,1),leaf);crown.position.set(x,y+3,z);s.add(crown);}}
- if(kind==="cloud"){const mat=new THREE.MeshStandardMaterial({color:spec[2],transparent:true,opacity:.5});for(let i=0;i<55;i++){let x=(rnd()-.5)*190,z=(rnd()-.5)*190,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*4,10,8),mat);c.position.set(x,surfaceHeight(x,z,seed,kind)+3+rnd()*5,z);c.scale.set(2,.45,1);s.add(c);}}
+ const spec=surfaceSpecs[planet.name],kind=spec[3],seed=planet.order.charCodeAt(1);
+ const s=new THREE.Scene();s.background=new THREE.Color(spec[0]);
+ s.fog=new THREE.FogExp2(spec[0],kind==="earth"?.0018:kind==="cloud"?.003:.0028);
+ s.add(new THREE.HemisphereLight(kind==="earth"?0xc9e3ff:0xe4edff,spec[1],kind==="earth"?1.15:.85));
+ const sun=new THREE.DirectionalLight(0xffe4c4,kind==="earth"?2.7:2.1);sun.position.set(-65,90,42);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;s.add(sun);
+ const groundGeo=new THREE.PlaneGeometry(420,420,300,300);groundGeo.rotateX(-Math.PI/2);
+ const pos=groundGeo.attributes.position,colors=[],base=new THREE.Color(spec[1]),accent=new THREE.Color(spec[2]);
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i),h=surfaceHeight(x,z,seed,kind);pos.setY(i,h);
+  let tint=THREE.MathUtils.clamp(.48+h/32+surfaceFbm(x*.07,z*.07,seed+8)*.13,.08,.94);
+  if(kind==="earth"&&h<1.2)tint*=.55;
+  const col=base.clone().lerp(accent,tint);colors.push(col.r,col.g,col.b);
+ }
+ groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));groundGeo.computeVertexNormals();
+ const groundMat=new THREE.MeshStandardMaterial({map:makeSurfaceTexture(planet,seed),vertexColors:true,roughness:kind==="cloud"?.94:.96});
+ const ground=new THREE.Mesh(groundGeo,groundMat);ground.receiveShadow=true;ground.castShadow=true;s.add(ground);
+ const rngState={v:seed*173+19},rnd=()=>{rngState.v=rngState.v*16807%2147483647;return(rngState.v-1)/2147483646;};
+ if(kind!=="cloud"){
+  const rockGeo=new THREE.DodecahedronGeometry(1,1),rockMat=new THREE.MeshStandardMaterial({color:spec[2],roughness:1,flatShading:true});
+  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,650),dummy=new THREE.Object3D();
+  for(let i=0;i<650;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,q=.35+rnd()*2.8;dummy.position.set(x,surfaceHeight(x,z,seed,kind)+q*.25,z);dummy.rotation.set(rnd()*3,rnd()*6,rnd()*3);dummy.scale.set(q*(.7+rnd()),q*(.45+rnd()*.5),q*(.7+rnd()));dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);}
+  rocks.castShadow=true;rocks.receiveShadow=true;s.add(rocks);
+ }
+ if(kind==="earth"){
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x493827,roughness:1}),leafMats=[0x24472d,0x315b37,0x496b3d].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+  for(let i=0;i<145;i++){
+   const x=(rnd()-.5)*370,z=(rnd()-.5)*370,y=surfaceHeight(x,z,seed,kind);
+   if(y>9||surfaceFbm(x*.018,z*.018,seed+40)<-.12)continue;
+   const height=2.8+rnd()*5.5,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.22,height,7),trunkMat);
+   trunk.position.set(x,y+height/2,z);trunk.rotation.z=(rnd()-.5)*.12;trunk.castShadow=true;s.add(trunk);
+   for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.ConeGeometry(1.1+rnd()*1.1,2.8+rnd()*2.5,7),leafMats[Math.floor(rnd()*leafMats.length)]);crown.position.set(x+(rnd()-.5)*.7,y+height*.72+j*.8,z+(rnd()-.5)*.7);crown.castShadow=true;s.add(crown);}
+  }
+  const grassGeo=new THREE.ConeGeometry(.055,.55,3),grassMat=new THREE.MeshStandardMaterial({color:0x647b3e,roughness:1});
+  const grass=new THREE.InstancedMesh(grassGeo,grassMat,9000),dummy=new THREE.Object3D();
+  for(let i=0;i<9000;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,y=surfaceHeight(x,z,seed,kind);dummy.position.set(x,y+.22,z);dummy.rotation.set(0,rnd()*6,0);dummy.scale.set(.6+rnd(),.5+rnd()*1.8,.6+rnd());dummy.updateMatrix();grass.setMatrixAt(i,dummy.matrix);}
+  grass.castShadow=true;s.add(grass);
+ }
+ if(kind==="cloud"){
+  const cloudMat=new THREE.MeshStandardMaterial({color:spec[2],transparent:true,opacity:.68,roughness:1});
+  for(let i=0;i<100;i++){const x=(rnd()-.5)*390,z=(rnd()-.5)*390,c=new THREE.Mesh(new THREE.SphereGeometry(1+rnd()*5,14,10),cloudMat);c.position.set(x,surfaceHeight(x,z,seed,kind)+4+rnd()*8,z);c.scale.set(2.8,.45,1.4);s.add(c);}
+ }
  return s;
 }
 function openSurface(){
